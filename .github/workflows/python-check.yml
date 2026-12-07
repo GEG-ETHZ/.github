@@ -1,0 +1,42 @@
+name: python-check
+
+# Runs `just check` in a Python project: the same recipe a person runs locally,
+# so the checks are defined once, in the project's justfile. Called from a
+# project's own .github/workflows/ci.yml, pinned to a commit of this file:
+#
+#   jobs:
+#     check:
+#       uses: GEG-ETHZ/.github/.github/workflows/python-check.yml@<commit sha>
+#
+# Secrets are scanned by gitleaks.yml through an organisation ruleset, not here.
+# The project's .python-version decides the Python version; uv installs it.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  check:
+    name: just check
+    runs-on: ubuntu-latest
+    steps:
+      # Pinned to a commit, not a tag: a tag can be moved onto other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+
+      # --locked, so a stale uv.lock fails the build rather than being resolved around.
+      - name: Install
+        run: uv sync --locked
+
+      - name: just check
+        run: just check

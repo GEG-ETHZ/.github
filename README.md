@@ -12,9 +12,13 @@ Organisation-wide defaults for `GEG-ETHZ`.
   An organisation ruleset requires it on pull requests in every repository it targets,
   so no repository pins gitleaks in its own CI. Why, and how to set it up:
   `computing/code/secrets.md` in the `geg-ops` repository.
+- **`.github/workflows/python-check.yml`** is the CI for Python projects: it runs
+  `just check`. A project calls it from its own workflow, pinned to a commit of this
+  repository. How projects use it: `computing/code/quality-gates.md` in the `geg-ops`
+  repository.
 
 How the board, issue types and forms are meant to be used is documented in
-`operations/project-management/` in the `geg-ops` repository (team members only).
+`planning/` in the `geg-ops` repository (team members only).
 
 To change a form, change it here. `scripts/check_issue_forms.py` runs on every pull
 request and checks that each form sets an issue type, that Task is the first form, and
