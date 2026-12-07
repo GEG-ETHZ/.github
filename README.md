@@ -14,8 +14,9 @@ Organisation-wide defaults for `GEG-ETHZ`.
   `computing/code/secrets.md` in the `geg-ops` repository.
 - **`.github/workflows/python-check.yml`** is the CI for Python projects: it runs
   `just check`. A project calls it from its own workflow, pinned to a commit of this
-  repository. How projects use it: `computing/code/quality-gates.md` in the `geg-ops`
-  repository.
+  repository. The check is cancelled after 20 minutes; a project with slow tests raises
+  that with the `timeout-minutes` input. `just` comes from the project's own `uv.lock`.
+  How projects use it: `computing/code/quality-gates.md` in the `geg-ops` repository.
 
 How the board, issue types and forms are meant to be used is documented in
 `planning/` in the `geg-ops` repository (team members only).
