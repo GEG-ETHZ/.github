@@ -121,7 +121,10 @@ jobs:
             echo "::error::The title check itself failed (exit code $status)."
             exit "$status"
           fi
-          if [ "$fixed" != "$TITLE" ]; then
+          # The rule also closes up runs of spaces and trims the ends; do the same to
+          # the title, so only a removed emoji makes the two differ.
+          normalised="$(printf '%s' "$TITLE" | tr -s ' ' | sed -e 's/^ *//' -e 's/ *$//')"
+          if [ "$fixed" != "$normalised" ]; then
             echo "::error::The title carries emoji. Change it to: $fixed"
             exit 1
           fi
