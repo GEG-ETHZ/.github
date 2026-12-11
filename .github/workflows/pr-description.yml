@@ -135,9 +135,11 @@ jobs:
             echo "::error::The title check itself failed (exit code $status)."
             exit "$status"
           fi
-          # The rule also closes up runs of spaces and trims the ends; do the same to
-          # the title, so only a removed emoji makes the two differ.
-          normalised="$(printf '%s' "$TITLE" | tr -s ' ' | sed -e 's/^ *//' -e 's/ *$//')"
+          # The rule also trims the ends (any whitespace, a no-break space too), drops a
+          # zero-width joiner and closes up runs of spaces. Do the same to the title, in
+          # the same steps as scripts/no_gitmoji.py, so only a removed emoji makes the two
+          # differ.
+          normalised="$(printf '%s' "$TITLE" | python3 -I -c 'import re, sys; t = sys.stdin.read().strip().replace("‍", ""); print(re.sub(r" {2,}", " ", t).strip())')"
           if [ "$fixed" = "$normalised" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
