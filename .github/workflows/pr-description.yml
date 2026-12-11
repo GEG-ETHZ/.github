@@ -1,0 +1,103 @@
+name: pr-description
+
+# The commit rules of the group (geg-ops computing/code/commits.md) on what no local hook
+# sees: the pull request's description and title, and commits made without the hooks.
+# One copy for the whole organisation: the organisation ruleset pr-description
+# (geg-core-infra global/github/pr-description.tf) runs this file in every repository.
+#
+# A ruleset runs it only on the default pull_request types (opened, synchronize,
+# reopened), so an edited description is checked again on the next push. It holds no
+# write token: an emoji title fails here with the fixed title in the message.
+#
+# The emoji rule is scripts/no_gitmoji.py of this repository, a copy of geg-ops
+# tests/no_gitmoji.py; it is read from this repository at the commit of this run, never
+# from the pull request.
+
+on:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  attribution:
+    name: no AI attribution
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      # The body arrives through an environment variable, never interpolated into the
+      # script: a pull request's description is untrusted input.
+      - name: Check the description
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          pattern='co-authored-by:.*(claude|anthropic|copilot|cursor|gemini|codex|chatgpt|openai)|generated (with|by) .*(claude|copilot|cursor|gemini|codex|chatgpt)'
+          if printf '%s' "$BODY" | grep -Eiq "$pattern"; then
+            echo "::error::The PR description carries AI attribution. Remove it; see geg-ops computing/code/commits.md."
+            exit 1
+          fi
+
+  commits:
+    name: commit messages without emoji
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Check out the rule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: GEG-ETHZ/.github
+          ref: ${{ github.workflow_sha }}
+          path: rules
+          persist-credentials: false
+
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: repo
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check every commit of the pull request
+        working-directory: repo
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I ../rules/scripts/no_gitmoji.py --range "$BASE..$HEAD"
+
+  title:
+    name: title without emoji
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Check out the rule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: GEG-ETHZ/.github
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      # The title arrives through an environment variable: it is untrusted input.
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if fixed="$(printf '%s' "$TITLE" | python3 -I scripts/no_gitmoji.py --strip-title)"; then
+            status=0
+          else
+            status=$?
+          fi
+          if [ "$status" -eq 1 ]; then
+            echo "::error::The title is nothing but emoji. Give it a Conventional Commits title."
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The title check itself failed (exit code $status)."
+            exit "$status"
+          fi
+          if [ "$fixed" != "$TITLE" ]; then
+            echo "::error::The title carries emoji. Change it to: $fixed"
+            exit 1
+          fi
