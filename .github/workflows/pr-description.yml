@@ -26,6 +26,8 @@ jobs:
     name: no AI attribution
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    env:
+      PATTERN: 'co-authored-by:.*(claude|anthropic|copilot|cursor|gemini|codex|chatgpt|openai)|generated (with|by) .*(claude|copilot|cursor|gemini|codex|chatgpt)'
     steps:
       # The body arrives through an environment variable, never interpolated into the
       # script: a pull request's description is untrusted input.
@@ -33,11 +35,33 @@ jobs:
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          pattern='co-authored-by:.*(claude|anthropic|copilot|cursor|gemini|codex|chatgpt|openai)|generated (with|by) .*(claude|copilot|cursor|gemini|codex|chatgpt)'
-          if printf '%s' "$BODY" | grep -Eiq "$pattern"; then
+          if printf '%s' "$BODY" | grep -Eiq "$PATTERN"; then
             echo "::error::The PR description carries AI attribution. Remove it; see geg-ops computing/code/commits.md."
             exit 1
           fi
+
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A commit made without the commit-msg hook (the web editor, no prek) reaches
+      # only this check.
+      - name: Check every commit of the pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          failed=0
+          for sha in $(git rev-list "$BASE..$HEAD"); do
+            if git log -1 --format=%B "$sha" | grep -Eiq "$PATTERN"; then
+              echo "::error::Commit ${sha:0:7} carries AI attribution. Reword it; see geg-ops computing/code/commits.md."
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   commits:
     name: commit messages without emoji

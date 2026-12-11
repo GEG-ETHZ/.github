@@ -18,8 +18,8 @@ Organisation-wide defaults for `GEG-ETHZ`.
   that with the `timeout-minutes` input. `just` comes from the project's own `uv.lock`.
   How projects use it: `computing/code/quality-gates.md` in the `geg-ops` repository.
 - **`.github/workflows/pr-description.yml`** checks a pull request against the commit
-  rules: no AI attribution in the description, and no emoji in the title or the commit
-  messages. An organisation ruleset runs it in every repository. The emoji rule is
+  rules: no AI attribution in the description or the commit messages, and no emoji in
+  the title or the commit messages. An organisation ruleset runs it in every repository. The emoji rule is
   `scripts/no_gitmoji.py`, a copy of `tests/no_gitmoji.py` in the `geg-ops` repository.
   The rules: `computing/code/commits.md` in the `geg-ops` repository.
 
