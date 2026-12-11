@@ -19,7 +19,8 @@ Organisation-wide defaults for `GEG-ETHZ`.
   How projects use it: `computing/code/quality-gates.md` in the `geg-ops` repository.
 - **`.github/workflows/pr-description.yml`** checks a pull request against the commit
   rules: no AI attribution in the description or the commit messages, and no emoji in
-  the title or the commit messages. An organisation ruleset runs it in every repository. The emoji rule is
+  the title or the commit messages. It takes emoji out of the title itself; a commit
+  message with emoji fails. An organisation ruleset runs it in every repository. The emoji rule is
   `scripts/no_gitmoji.py`, a copy of `tests/no_gitmoji.py` in the `geg-ops` repository.
   The rules: `computing/code/commits.md` in the `geg-ops` repository.
 

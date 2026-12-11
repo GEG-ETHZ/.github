@@ -6,8 +6,8 @@ name: pr-description
 # (geg-core-infra global/github/pr-description.tf) runs this file in every repository.
 #
 # A ruleset runs it only on the default pull_request types (opened, synchronize,
-# reopened), so an edited description is checked again on the next push. It holds no
-# write token: an emoji title fails here with the fixed title in the message.
+# reopened), so an edited description is checked again on the next push. An emoji
+# title is fixed by the job fix-title, the only job with a write token.
 #
 # The emoji rule is scripts/no_gitmoji.py of this repository, a copy of geg-ops
 # tests/no_gitmoji.py; it is read from this repository at the commit of this run, never
@@ -91,10 +91,18 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: python3 -I ../rules/scripts/no_gitmoji.py --range "$BASE..$HEAD"
 
+  # The title is fixed rather than failed: CI takes the emoji out, as geg-ops' own
+  # workflow does. The job that reads the title (title) holds no write token, and the
+  # job that writes (fix-title) runs none of it. GITHUB_TOKEN's edit starts no new run,
+  # so the fix cannot loop. A pull request from a fork gets no write token, so there the
+  # check fails and names the fixed title.
   title:
     name: title without emoji
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    outputs:
+      changed: ${{ steps.strip.outputs.changed }}
+      fixed: ${{ steps.strip.outputs.fixed }}
     steps:
       - name: Check out the rule
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,10 +112,13 @@ jobs:
           persist-credentials: false
 
       # The title arrives through an environment variable: it is untrusted input.
-      - name: Check the title
+      - name: Take the emoji out of the title
+        id: strip
         env:
           TITLE: ${{ github.event.pull_request.title }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
+          # Exit code 1 is the rule's answer; any other code is the check failing.
           if fixed="$(printf '%s' "$TITLE" | python3 -I scripts/no_gitmoji.py --strip-title)"; then
             status=0
           else
@@ -124,7 +135,30 @@ jobs:
           # The rule also closes up runs of spaces and trims the ends; do the same to
           # the title, so only a removed emoji makes the two differ.
           normalised="$(printf '%s' "$TITLE" | tr -s ' ' | sed -e 's/^ *//' -e 's/ *$//')"
-          if [ "$fixed" != "$normalised" ]; then
-            echo "::error::The title carries emoji. Change it to: $fixed"
+          if [ "$fixed" = "$normalised" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$FROM_FORK" = "true" ]; then
+            echo "::error::The title carries emoji, and CI cannot edit a pull request from a fork. Change it to: $fixed"
             exit 1
           fi
+          echo "::notice::The title carries emoji; the job fix the title sets it to: $fixed"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "fixed=$fixed" >> "$GITHUB_OUTPUT"
+
+  fix-title:
+    name: fix the title
+    needs: title
+    if: needs.title.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Set the title without emoji
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ needs.title.outputs.fixed }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: gh api --method PATCH "repos/$REPO/pulls/$PR" -f title="$TITLE" --silent
