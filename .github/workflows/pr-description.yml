@@ -1,7 +1,8 @@
 name: pr-description
 
 # The commit rules of the group (geg-ops computing/code/commits.md) on what no local hook
-# sees: the pull request's description and title, and commits made without the hooks.
+# sees: the pull request's description and title, and commits made without the hooks;
+# and the planning rule that every pull request names its issue.
 # One copy for the whole organisation: the organisation ruleset pr-description
 # (geg-core-infra global/github/pr-description.tf) runs this file in every repository.
 #
@@ -65,6 +66,36 @@ jobs:
             fi
           done
           exit "$failed"
+
+  # The board tracks the issue a pull request closes or is part of; a pull request that
+  # names none never reaches it. Dependabot's pull requests have no issue to name. The
+  # description is read from the API, not from the event: a ruleset does not run this
+  # file when the description is edited, and a re-run gets the event of the first run, so
+  # only the API lets a re-run see the line a person added.
+  issue:
+    name: names an issue
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      pull-requests: read
+    steps:
+      # The description is untrusted input: it reaches grep as data, never as script.
+      - name: Check the description names an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          body="$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')"
+          ref='([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+'
+          url='https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+'
+          pattern="(^|[^A-Za-z])(close[sd]?|fix(e[sd])?|resolve[sd]?|part of|refs?):? +(${ref}|${url})"
+          if ! printf '%s' "$body" | grep -Eiq "$pattern"; then
+            echo "::error::The description names no issue, so this work never reaches the board."
+            echo "Add a line to the description such as 'Closes #12' or 'Part of #12' (an issue in another repository: 'Part of GEG-ETHZ/<repo>#12'), save it, then re-run this check or push."
+            echo "No issue yet? Open one in this repository first; the line names its number."
+            exit 1
+          fi
 
   commits:
     name: commit messages without emoji

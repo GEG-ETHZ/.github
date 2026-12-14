@@ -20,7 +20,9 @@ Organisation-wide defaults for `GEG-ETHZ`.
 - **`.github/workflows/pr-description.yml`** checks a pull request against the commit
   rules: no AI attribution in the description or the commit messages, and no emoji in
   the title or the commit messages. It takes emoji out of the title itself; a commit
-  message with emoji fails. An organisation ruleset runs it in every repository. The emoji rule is
+  message with emoji fails. It also checks that the description names the pull
+  request's issue (`Closes #12`, `Part of #12`); Dependabot's pull requests are exempt.
+  An organisation ruleset runs it in every repository. The emoji rule is
   `scripts/no_gitmoji.py`, a copy of `tests/no_gitmoji.py` in the `geg-ops` repository.
   The rules: `computing/code/commits.md` in the `geg-ops` repository.
 
