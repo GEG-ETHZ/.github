@@ -71,10 +71,14 @@ jobs:
   # names none never reaches it. Dependabot's pull requests have no issue to name. The
   # description is read from the API, not from the event: a ruleset does not run this
   # file when the description is edited, and a re-run gets the event of the first run, so
-  # only the API lets a re-run see the line a person added.
+  # only the API lets a re-run see the line a person added. A pull request opened without
+  # the line gets it from the triage agent, which writes the issue and adds `Closes #n`
+  # within minutes; the check reads the description again every 30 seconds for up to 10
+  # minutes before it fails, so it sees that line without a push or a re-run.
   issue:
     name: names an issue
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       pull-requests: read
@@ -86,11 +90,22 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
-          body="$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')"
           ref='([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+'
           url='https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+'
           pattern="(^|[^A-Za-z])(close[sd]?|fix(e[sd])?|resolve[sd]?|part of|refs?):? +(${ref}|${url})"
-          if ! printf '%s' "$body" | grep -Eiq "$pattern"; then
+          found=false
+          for attempt in $(seq 1 21); do
+            body="$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')"
+            if printf '%s' "$body" | grep -Eiq "$pattern"; then
+              found=true
+              break
+            fi
+            if [ "$attempt" -lt 21 ]; then
+              echo "No issue named yet; reading the description again in 30 seconds (triage may add it)."
+              sleep 30
+            fi
+          done
+          if [ "$found" != true ]; then
             echo "::error::The description names no issue, so this work never reaches the board."
             echo "Add a line to the description such as 'Closes #12' or 'Part of #12' (an issue in another repository: 'Part of GEG-ETHZ/<repo>#12'), save it, then re-run this check or push."
             echo "No issue yet? Open one in this repository first; the line names its number."

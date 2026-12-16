@@ -21,7 +21,8 @@ Organisation-wide defaults for `GEG-ETHZ`.
   rules: no AI attribution in the description or the commit messages, and no emoji in
   the title or the commit messages. It takes emoji out of the title itself; a commit
   message with emoji fails. It also checks that the description names the pull
-  request's issue (`Closes #12`, `Part of #12`); Dependabot's pull requests are exempt.
+  request's issue (`Closes #12`, `Part of #12`), reading it again for up to 10 minutes
+  so a line added after opening counts; Dependabot's pull requests are exempt.
   An organisation ruleset runs it in every repository. The emoji rule is
   `scripts/no_gitmoji.py`, a copy of `tests/no_gitmoji.py` in the `geg-ops` repository.
   The rules: `computing/code/commits.md` in the `geg-ops` repository.
